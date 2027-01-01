@@ -1,12 +1,12 @@
 import datetime
 
-def writeToTXT(TCXfile):
+def writeToTCX(TCXfile):
     d = datetime.datetime.now()
     filename = "RowSession" + d.strftime("%d") + d.strftime("%b")
 
-    with open (filename + ".txt", "a") as f:
+    with open (filename + ".tcx", "a") as f:
         f.write(TCXfile)
 
-    with open (filename + ".txt") as r:
+    with open (filename + ".tcx") as r:
         print("Wrote this to " + filename + ": ")
         print(r.read())

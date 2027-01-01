@@ -1,40 +1,44 @@
-from  writeToFile import writeToTXT
-import datetime
-
-# iso formats the time 
-iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+from  writeToFile import writeToTCX
+import sys
+import csv
 
 # does not include heartrate yet
-def makeTrackpoint(time, distance):
+def makeTrackpoint(time, distance, cadence, watts, speed):
     ackt = f"""          <Trackpoint>
-            <Time>{iso(time)}</Time>
+            <Time>{time}</Time>
             <DistanceMeters>{distance}</DistanceMeters>
+            <Cadence>{cadence}</Cadence>
+            <Extensions>
+                <TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2">
+                <Speed>{speed}</Speed>
+                <Watts>{watts}</Watts>
+                </TPX>
+            </Extensions>
           </Trackpoint>
 """
     return ackt
 
-def makeLap(startTime, totalTime):
-    distance = 0
-    cal = 0
-    trackpoints = [0,1,2]
-    trackpoint = ""
-    lap =   f"""      <Lap StartTime="{iso(startTime)}">
-        <TotalTimeSeconds>{totalTime}</TotalTimeSeconds>
-        <DistanceMeters>{distance}</DistanceMeters>
-        <Calories>{cal}</Calories>
+def makeLap(startTime, rows):
+    trackpoints = ""
+
+    for row in rows:
+        trackpoints +=   makeTrackpoint(row["timestamp"], row["distance"], row["stroke_rate"], row["watts"], row["speed"])
+
+    lapend = f"""        </Track>
+      </Lap>
+"""
+
+    lap =   f"""      <Lap StartTime="{startTime}">
+        <TotalTimeSeconds>{rows[-1]["timestamp"]}</TotalTimeSeconds>
+        <DistanceMeters>{rows[-1]["distance"]}</DistanceMeters>
         <Intensity>Active</Intensity>
         <TriggerMethod>Manual</TriggerMethod>
         <Track>
 """
-    for p in range(3):
-        trackpoint +=   makeTrackpoint(startTime, distance + p)
-    lapend = f"""        </Track>
-      </Lap>
-"""
-    returnLap = lap + trackpoint + lapend
+    returnLap = lap + trackpoints + lapend
     return returnLap
 
-def makeHeader(dateAndTime, sport):
+def makeHeader(rows, dateAndTime, sport):
     header =    f"""<?xml version="1.0" encoding="UTF-8"?>
 <TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2">
   <Activities>
@@ -42,7 +46,7 @@ def makeHeader(dateAndTime, sport):
       <Id>{dateAndTime}</Id>
 """
 
-    xml = header + makeLap(dateAndTime, 100)
+    xml = header + makeLap(dateAndTime, rows)
 
     xml += f"""    </Activity>
   </Activities>
@@ -50,10 +54,15 @@ def makeHeader(dateAndTime, sport):
     return xml
 
 
-def makeXml():
-    start = datetime.datetime.now(datetime.timezone.utc)
-
-    xml = makeHeader(start, "Other")
+def makeXml(rows):
+    start = rows[0]["timestamp"]
+    xml = makeHeader(rows, start, "Rowing")
     return xml
 
-writeToTXT(makeXml())
+def main():
+    csv_file = sys.argv[1]
+    with open(csv_file, newline="") as f:
+        rows = list(csv.DictReader(f))
+        
+    writeToTCX(makeXml(rows))
+main()
